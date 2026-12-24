@@ -20,8 +20,8 @@ st.markdown(
     """
     <style>
         @keyframes floatGlow {
-            0%, 100% { transform: translateY(0px); opacity: 0.55; }
-            50% { transform: translateY(-10px); opacity: 0.85; }
+            0%, 100% { transform: translateY(0px); opacity: 0.65; }
+            50% { transform: translateY(-8px); opacity: 0.95; }
         }
         .stApp {
             background:
@@ -60,15 +60,14 @@ st.markdown(
             color: #94a3b8;
             font-size: 0.96rem;
         }
-        .glass-card {
+        div[data-testid="stVerticalBlockBorderWrapper"] {
             background: rgba(15, 23, 42, 0.64);
             backdrop-filter: blur(14px);
             -webkit-backdrop-filter: blur(14px);
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            border-radius: 20px;
-            padding: 18px 20px;
+            border: 1px solid rgba(148, 163, 184, 0.18) !important;
+            border-radius: 20px !important;
+            padding: 16px 20px;
             box-shadow: 0 14px 36px rgba(2, 6, 23, 0.45);
-            margin-bottom: 16px;
         }
         .kpi-grid {
             display: grid;
@@ -131,14 +130,17 @@ st.markdown(
 
 @st.cache_resource
 def load_and_train():
+    # 1. Load & clean dataset
     housing = fetch_california_housing(as_frame=True)
     df = housing.frame.copy().dropna().drop_duplicates()
     df = df[df["MedHouseVal"] < 5.0]
 
+    # 2. Independent (X) and dependent (y) variables
     X = df.drop("MedHouseVal", axis=1)
     y = df["MedHouseVal"]
     feature_cols = list(X.columns)
 
+    # 3. Train/test split & scaling (fit only on X_train to avoid leakage)
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, random_state=42
     )
@@ -147,6 +149,7 @@ def load_and_train():
     X_train_scaled = scaler.fit_transform(X_train)
     X_test_scaled = scaler.transform(X_test)
 
+    # 4. Models
     lr_model = LinearRegression().fit(X_train_scaled, y_train)
     lr_pred = lr_model.predict(X_test_scaled)
 
@@ -186,14 +189,14 @@ with top_right:
 if model_type == "Random Forest (Comparison)":
     y_hat = rf_pred
     note = (
-        "High accuracy: Captures non-linear location effects, typically ~80%+ R² "
-        "with noticeably lower MAE than Linear Regression."
+        "Accuracy Evaluation (High): Random Forest captures non-linear location and "
+        "feature interactions, typically reaching ~80%+ R² with lower MAE than Linear Regression."
     )
 else:
     y_hat = lr_pred
     note = (
-        "Moderate accuracy: Linear Regression explains roughly ~58-60% of variance "
-        "with a straight-line fit; larger errors occur on coastal/non-linear areas."
+        "Accuracy Evaluation (Moderate): Linear Regression fits a straight hyperplane and "
+        "typically explains ~58-60% of variance; larger errors appear on coastal/non-linear blocks."
     )
 
 mae = float(mean_absolute_error(y_test, y_hat))
@@ -204,16 +207,16 @@ r2 = float(r2_score(y_test, y_hat))
 left, right = st.columns([1.05, 2.15], gap="large")
 
 with left:
-    st.markdown('<div class="glass-card"><h3 style="margin:0 0 10px;">Property Parameters</h3>', unsafe_allow_html=True)
-    med_inc = st.slider("Median Income ($10k)", 0.5, 15.0, 5.5, 0.1)
-    house_age = st.slider("House Age (Years)", 1, 52, 20, 1)
-    ave_rooms = st.slider("Average Rooms", 1.0, 12.0, 6.0, 0.1)
-    ave_bedrms = st.slider("Average Bedrooms", 0.5, 5.0, 1.1, 0.1)
-    population = st.slider("Block Population", 50, 5000, 1200, 50)
-    ave_occup = st.slider("Avg Occupancy", 1.0, 6.0, 2.8, 0.1)
-    latitude = st.slider("Latitude", 32.5, 42.0, 34.05, 0.05)
-    longitude = st.slider("Longitude", -124.3, -114.3, -118.24, 0.05)
-    st.markdown("</div>", unsafe_allow_html=True)
+    with st.container(border=True):
+        st.subheader("Property Parameters")
+        med_inc = st.slider("Median Income ($10k)", 0.5, 15.0, 5.5, 0.1)
+        house_age = st.slider("House Age (Years)", 1, 52, 20, 1)
+        ave_rooms = st.slider("Average Rooms", 1.0, 12.0, 6.0, 0.1)
+        ave_bedrms = st.slider("Average Bedrooms", 0.5, 5.0, 1.1, 0.1)
+        population = st.slider("Block Population", 50, 5000, 1200, 50)
+        ave_occup = st.slider("Avg Occupancy", 1.0, 6.0, 2.8, 0.1)
+        latitude = st.slider("Latitude", 32.5, 42.0, 34.05, 0.05)
+        longitude = st.slider("Longitude", -124.3, -114.3, -118.24, 0.05)
 
 row = pd.DataFrame(
     [
@@ -233,118 +236,4 @@ row = pd.DataFrame(
 if model_type == "Random Forest (Comparison)":
     pred_price = float(rf_model.predict(row)[0] * 100_000)
 else:
-    pred_price = float(lr_model.predict(scaler.transform(row))[0] * 100_000)
-
-with right:
-    st.markdown(
-        f"""
-        <div class="kpi-grid">
-            <div class="kpi-tile hero-price">
-                <div class="kpi-label">Estimated Market Value</div>
-                <div class="kpi-value">${pred_price:,.0f}</div>
-            </div>
-            <div class="kpi-tile">
-                <div class="kpi-label">R² Score</div>
-                <div class="kpi-value">{r2 * 100:.2f}%</div>
-            </div>
-            <div class="kpi-tile">
-                <div class="kpi-label">MAE</div>
-                <div class="kpi-value">${mae * 100_000:,.0f}</div>
-            </div>
-            <div class="kpi-tile">
-                <div class="kpi-label">MSE</div>
-                <div class="kpi-value">{mse:.4f}</div>
-            </div>
-            <div class="kpi-tile">
-                <div class="kpi-label">RMSE</div>
-                <div class="kpi-value">${rmse * 100_000:,.0f}</div>
-            </div>
-        </div>
-        <div class="note-banner">{note}</div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    rng = np.random.default_rng(42)
-    idx = rng.choice(len(y_test), size=400, replace=False)
-    actual = y_test.values[idx] * 100_000
-    pred = y_hat[idx] * 100_000
-
-    transparent_bg = dict(
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(15,23,42,0.35)",
-        font=dict(color="#e2e8f0"),
-    )
-
-    scatter = go.Figure()
-    scatter.add_trace(
-        go.Scatter(
-            x=actual,
-            y=pred,
-            mode="markers",
-            name="Houses",
-            marker=dict(color="#818cf8", size=7, opacity=0.75),
-            hovertemplate="<b>Actual:</b> $%{x:,.0f}<br><b>Predicted:</b> $%{y:,.0f}<extra></extra>",
-        )
-    )
-    lims = [float(min(actual.min(), pred.min())), float(max(actual.max(), pred.max()))]
-    scatter.add_trace(
-        go.Scatter(
-            x=lims,
-            y=lims,
-            mode="lines",
-            name="Ideal Fit (y = x)",
-            line=dict(color="#38bdf8", dash="dash", width=2),
-        )
-    )
-    scatter.update_layout(
-        title=f"Actual vs. Predicted ($) — {model_type}",
-        template="plotly_dark",
-        xaxis_title="Actual ($)",
-        yaxis_title="Predicted ($)",
-        height=340,
-        **transparent_bg,
-    )
-    st.plotly_chart(scatter, use_container_width=True)
-
-    if model_type == "Random Forest (Comparison)":
-        raw = rf_model.feature_importances_ * 100
-        imp_title = "Feature Importance (%) — Random Forest"
-        imp_x = "Importance (%)"
-    else:
-        raw = lr_model.coef_
-        imp_title = "Standardized Coefficients — Linear Regression"
-        imp_x = "Coefficient ($100k per 1 SD)"
-
-    order = np.argsort(np.abs(raw))
-    imp = go.Figure(
-        go.Bar(
-            x=raw[order],
-            y=[feature_cols[i] for i in order],
-            orientation="h",
-            marker=dict(color="#38bdf8"),
-        )
-    )
-    imp.update_layout(
-        title=imp_title,
-        template="plotly_dark",
-        xaxis_title=imp_x,
-        height=340,
-        **transparent_bg,
-    )
-    st.plotly_chart(imp, use_container_width=True)
-
-    errors = (y_test.values - y_hat) * 100_000
-    hist = go.Figure(
-        go.Histogram(x=errors, nbinsx=45, marker=dict(color="#a78bfa"))
-    )
-    hist.add_vline(x=0, line_dash="dash", line_color="#34d399")
-    hist.update_layout(
-        title=f"Error Distribution (Actual - Predicted $) — {model_type}",
-        template="plotly_dark",
-        xaxis_title="Error ($)",
-        yaxis_title="Count",
-        height=300,
-        **transparent_bg,
-    )
-    st.plotly_chart(hist, use_container_width=True)
+    
