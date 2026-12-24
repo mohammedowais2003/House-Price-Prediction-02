@@ -236,4 +236,24 @@ row = pd.DataFrame(
 if model_type == "Random Forest (Comparison)":
     pred_price = float(rf_model.predict(row)[0] * 100_000)
 else:
-    
+    pred_price = float(lr_model.predict(scaler.transform(row))[0] * 100_000)
+
+with right:
+    st.markdown(
+        f"""
+        <div class="kpi-grid">
+            <div class="kpi-tile hero-price">
+                <div class="kpi-label">Estimated Market Value</div>
+                <div class="kpi-value">${pred_price:,.0f}</div>
+            </div>
+            <div class="kpi-tile">
+                <div class="kpi-label">R² Score</div>
+                <div class="kpi-value">{r2 * 100:.2f}%</div>
+            </div>
+            <div class="kpi-tile">
+                <div class="kpi-label">MAE</div>
+                <div class="kpi-value">${mae * 100_000:,.0f}</div>
+            </div>
+            <div class="kpi-tile">
+                <div class="kpi-label">MSE</div>
+                <div class="kpi-value">{mse:.4f}
